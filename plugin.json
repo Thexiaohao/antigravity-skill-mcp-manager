@@ -1,0 +1,27 @@
+{
+  "name": "skill-mcp-manager",
+  "displayName": "Skill & MCP Manager",
+  "version": "2.3.0",
+  "description": "Interactive MCP App dashboard to organize, categorize, reorder, toggle, and annotate installed Skills & MCP Servers (Bilingual EN / 中文).",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Thexiaohao",
+    "url": "https://github.com/Thexiaohao"
+  },
+  "homepage": "https://github.com/Thexiaohao/antigravity-skill-mcp-manager",
+  "repository": "https://github.com/Thexiaohao/antigravity-skill-mcp-manager",
+  "license": "MIT",
+  "keywords": [
+    "antigravity",
+    "mcp-app",
+    "skills",
+    "mcp",
+    "categorize",
+    "dashboard"
+  ],
+  "suggestedPrompts": [
+    "Open Skill & MCP Manager",
+    "Auto-categorize newly installed Skills and MCPs",
+    "Show all installed Skills and MCP Servers"
+  ]
+}

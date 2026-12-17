@@ -91,10 +91,6 @@ const html = `<!DOCTYPE html>
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
-    @keyframes anim-pulse-dot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.35; transform: scale(0.84); }
-    }
     @keyframes anim-view-fade {
       from { opacity: 0; transform: translate3d(0, 4px, 0); }
       to { opacity: 1; transform: translate3d(0, 0, 0); }
@@ -134,7 +130,6 @@ const html = `<!DOCTYPE html>
       border-radius: 50%;
       background: var(--metric-ok);
       box-shadow: 0 0 0 3px var(--metric-ok-soft);
-      animation: anim-pulse-dot 2s ease-in-out infinite;
       flex-shrink: 0;
     }
     .title { font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; }

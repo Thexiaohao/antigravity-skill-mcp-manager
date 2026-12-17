@@ -2,6 +2,7 @@ export const DEFAULT_CATEGORIES = [
   '前端与 UI 设计',
   '设计工具 (Figma/Canva/Mobbin)',
   '浏览器与逆向调试',
+  '代码审查与开发效率',
   '写作与表达优化',
   'Firebase 与后端云服务',
   'Android 与移动端',
@@ -14,6 +15,7 @@ export const CATEGORY_EN_MAP = {
   '前端与 UI 设计': 'Frontend & UI Design',
   '设计工具 (Figma/Canva/Mobbin)': 'Design Platforms (Figma/Canva/Mobbin)',
   '浏览器与逆向调试': 'Browser & Reverse Engineering',
+  '代码审查与开发效率': 'Code Review & Dev Workflow',
   '写作与表达优化': 'Writing & Copy Polishing',
   'Firebase 与后端云服务': 'Firebase & Backend Cloud',
   'Android 与移动端': 'Android & Mobile Dev',
@@ -294,22 +296,52 @@ export const DEFAULT_SKILL_META = {
     category: '浏览器与逆向调试',
     defaultNote: '排查 Chrome DevTools MCP 连接失败、`list_pages`/`navigate_page` 异常问题。',
   },
+  'inspect-in-devtools': {
+    category: '浏览器与逆向调试',
+    defaultNote: '联动 Chrome DevTools 界面检查当前选中元素、网络请求或处理 DevTools 评论线程。',
+  },
   'reverse-engineer-anything': {
     category: '浏览器与逆向调试',
     defaultNote: '使用 REA 对原生二进制、Electron/JS 打包、APK、固件、抓包或 Web 应用做静态+动态逆向取证。',
   },
-  'craft-anything': {
-    category: '浏览器与逆向调试',
-    defaultNote: '通过 Craft Anything 系统性调查已发布软件的工作原理，沉淀证据链、假设与可复刻报告。',
+
+  // 4. 代码审查与开发效率
+  'ponytail': {
+    category: '代码审查与开发效率',
+    defaultNote: '极简资深工程师模式：只写解决问题的最小必要代码，拒绝过度封装并补齐关键测试与风险说明。',
+  },
+  'ponytail-review': {
+    category: '代码审查与开发效率',
+    defaultNote: '深度代码审查：通读改动上下游调用方，排查 Bug、安全漏洞、并发负载、缺失测试与冗余代码。',
+  },
+  'ponytail-audit': {
+    category: '代码审查与开发效率',
+    defaultNote: '全仓库级体检审计：梳理核心数据流，按严重度排序输出 Bug、安全、性能与可删除冗余清单。',
+  },
+  'ponytail-debt': {
+    category: '代码审查与开发效率',
+    defaultNote: '扫描仓库中所有 `shortcut:` 临时妥协标记，生成可追踪的技术债台账。',
+  },
+  'ponytail-gain': {
+    category: '代码审查与开发效率',
+    defaultNote: '展示 Ponytail 基准测试中的代码行数、耗时与 Token 节省对比结果。',
+  },
+  'ponytail-help': {
+    category: '代码审查与开发效率',
+    defaultNote: 'Ponytail 指令与级别（lite / full / ultra）速查卡。',
+  },
+  'ponytail-task-to-pr': {
+    category: '代码审查与开发效率',
+    defaultNote: '从任务到 GitHub PR 全流程：建 Worktree/分支、写代码与测试、提 PR 并循环多轮独立审校直到零问题。',
   },
 
-  // 4. 写作与表达优化
+  // 5. 写作与表达优化
   'shuorenhua': {
     category: '写作与表达优化',
     defaultNote: '中文/英文“说人话”去 AI 味审稿与改写：清掉套话和翻译腔，同时严格保住数字、术语、代码和责任主体。',
   },
 
-  // 5. Firebase 与后端云服务
+  // 6. Firebase 与后端云服务
   'firebase-basics': {
     category: 'Firebase 与后端云服务',
     defaultNote: 'Firebase CLI 登录、创建/切换项目以及下载 iOS/Android 应用配置文件。',
@@ -371,7 +403,7 @@ export const DEFAULT_SKILL_META = {
     defaultNote: '查看 Base44 后端函数日志与工作流执行记录，排查线上报错。',
   },
 
-  // 6. Android 与移动端
+  // 7. Android 与移动端
   'android-cli': {
     category: 'Android 与移动端',
     defaultNote: '使用 `android` CLI 创建 Android 项目、管理模拟器、截屏与界面检查。',
@@ -397,7 +429,7 @@ export const DEFAULT_SKILL_META = {
     defaultNote: '现代 Swift 6 工程规范：值类型建模、数据竞争安全并发（actors/@concurrent）、泛型、ARC 性能与 Swift Testing。',
   },
 
-  // 7. Gemini AI 开发
+  // 8. Gemini AI 开发
   'gemini-api-dev': {
     category: 'Gemini AI 开发',
     defaultNote: '使用最新 `google-genai` / `@google/genai` SDK 编写文本、多模态、工具调用与结构化输出代码。',
@@ -423,17 +455,21 @@ export const DEFAULT_SKILL_META = {
     defaultNote: '检索 Google 官方开发者知识库文档（GCP、Gemini、Android、Firebase、Flutter 等最新语法）。',
   },
 
-  // 8. 效率与云盘工具
+  // 9. 效率与云盘工具
   'gdrive': {
     category: '效率与云盘工具',
     defaultNote: '浏览、搜索、上传、下载、导出与管理 Google Drive 网盘文件与共享权限。',
+  },
+  'gdocs': {
+    category: '效率与云盘工具',
+    defaultNote: '读取、创建、排版、评论、导入导出与管理 Google Docs 文档。',
   },
   'automation': {
     category: '效率与云盘工具',
     defaultNote: '交互式设计并创建定时或周期性后台自动化任务（对应 `/automation`）。',
   },
 
-  // 9. 系统编排与协作
+  // 10. 系统编排与协作
   'agy-customizations': {
     category: '系统编排与协作',
     defaultNote: 'Antigravity 自定义体系参考：Skill、Rule、Plugin、Hook 与 MCP 的目录位置、加载优先级与配置写法。',
@@ -457,6 +493,10 @@ export const DEFAULT_SKILL_META = {
   'conversations': {
     category: '系统编排与协作',
     defaultNote: '通过本地 HTTP 接口管理 Antigravity 会话（新建、列表、重命名、置顶、归档、删除）。',
+  },
+  'branch-session': {
+    category: '系统编排与协作',
+    defaultNote: '从当前完整会话历史的指定轮次分叉创建一条全新会话。',
   },
   'run-workflow': {
     category: '系统编排与协作',
@@ -490,6 +530,10 @@ export const DEFAULT_SKILL_META = {
     category: '系统编排与协作',
     defaultNote: 'GitHub 命令行操作权限与授权引导规范（遇到权限或登录受阻时如何处理）。',
   },
+  'mumo': {
+    category: '系统编排与协作',
+    defaultNote: '召唤来自不同实验室的模型（Claude、GPT、Grok 等）开展多轮圆桌讨论或获取第二意见。',
+  },
 };
 
 export const DEFAULT_MCP_META = {
@@ -503,10 +547,25 @@ export const DEFAULT_MCP_META = {
     defaultNote: 'Craft Anything 软件调查 MCP：管理调查简报、假设、证据链与发现报告，用于分析已发布软件原理。',
     defaultNoteEn: 'Craft Anything investigation MCP for managing evidence chains, hypotheses, and architecture reports on shipped software.',
   },
+  'fast': {
+    category: '代码审查与开发效率',
+    defaultNote: 'agy-fast 高速批量工具 MCP：把并发搜索、多文件原子编辑、15 语言大纲提取与并发构建检查打包成单次调用。',
+    defaultNoteEn: 'agy-fast batched local MCP server: concurrent search, atomic multi-file edits, symbol outlines, and parallel checks.',
+  },
   'skill-mcp-manager': {
     category: '系统编排与协作',
     defaultNote: 'Antigravity Skill & MCP 管理面板本身：扫描本地与插件技能、管理分类群组、排序与自定义备注。',
     defaultNoteEn: 'Antigravity Skill & MCP Manager itself: auto-discovers skills/MCPs, manages groups, ordering, custom notes, and toggles.',
+  },
+  'mumo': {
+    category: '系统编排与协作',
+    defaultNote: 'mumo 跨模型圆桌会诊 MCP：向 Claude、GPT、Grok 等外部模型发起多轮互评或单独二审意见。',
+    defaultNoteEn: 'mumo multi-model deliberation MCP server for cross-lab panels and second opinions.',
+  },
+  'external': {
+    category: '系统编排与协作',
+    defaultNote: 'Powertools 外部子智能体 MCP：把本机 Codex、Claude Code CLI 或自定义模型接入任务委派流。',
+    defaultNoteEn: 'Agy Powertools external subagent MCP bridging local Codex, Claude Code CLI, and custom API providers.',
   },
   'figma': {
     category: '设计工具 (Figma/Canva/Mobbin)',
@@ -533,6 +592,16 @@ export const DEFAULT_MCP_META = {
     defaultNote: 'Google 开发者官方知识库 MCP：检索 GCP、Firebase、Android、Flutter 等权威文档。',
     defaultNoteEn: 'Google Developer Knowledge MCP server covering GCP, Firebase, Android, Flutter, and Web docs.',
   },
+  'gdrive': {
+    category: '效率与云盘工具',
+    defaultNote: 'Google Drive 官方 MCP Server：检索、读取、上传、导出与管理云端硬盘文件及权限。',
+    defaultNoteEn: 'Official Google Drive MCP server for searching, reading, uploading, exporting, and managing Drive files.',
+  },
+  'gdocs': {
+    category: '效率与云盘工具',
+    defaultNote: 'Google Docs 官方 MCP Server：读写、排版、评论与管理 Google Docs 文档。',
+    defaultNoteEn: 'Official Google Docs MCP server for reading, creating, formatting, and commenting on documents.',
+  },
   'host': {
     category: '系统编排与协作',
     defaultNote: 'Usage & Speed Monitor 插件的本地 MCP Server：提供生成速度、首字延迟、上下文与额度监控面板。',
@@ -540,18 +609,80 @@ export const DEFAULT_MCP_META = {
   },
 };
 
+// Precompiled word-boundary category rules in tie-break priority order (most specific domains first).
+const CATEGORY_RULES = [
+  {
+    category: '设计工具 (Figma/Canva/Mobbin)',
+    re: /\b(figma|figjam|canva|mobbin)\b/g,
+  },
+  {
+    category: '浏览器与逆向调试',
+    re: /\b(browser|playwright|puppeteer|devtools|debug|debugging|reverse|reversing|craft-anything|a11y|cookie|lcp|memory-leak|frida|rizin|gdb|cdp)\b|逆向|抓包|无障碍/g,
+  },
+  {
+    category: 'Android 与移动端',
+    re: /\b(android|compose|xcode|swift|swiftui|ios|flutter|expo|avd|pbxproj)\b|模拟器/g,
+  },
+  {
+    category: 'Firebase 与后端云服务',
+    re: /\b(firebase|firestore|base44|postgres|postgresql|mysql|sqlite|supabase|redis|mongo|mongodb|prisma|sql|database|cloud functions)\b|数据库/g,
+  },
+  {
+    category: 'Gemini AI 开发',
+    re: /\b(gemini|genie|developer-knowledge|llm|openai|anthropic|embedding|rag|genai)\b/g,
+  },
+  {
+    category: '代码审查与开发效率',
+    re: /\b(review|audit|refactor|lint|linter|debt|yagni|shortcut|ponytail|batch_search|apply_edits|quick_outline|run_checks|read_slices|agy-fast|benchmark|latency|diff|commit|worktree|codebase|tests?)\b|代码审查|代码审计|重构|技术债|单元测试|批量编辑|并发检查/g,
+  },
+  {
+    category: '写作与表达优化',
+    re: /\b(write|writing|shuoren|shuorenhua|humaniz|copyedit|proofread|slop|flavor)\b|审稿|去\s*ai|写作|润色/g,
+  },
+  {
+    category: '前端与 UI 设计',
+    re: /\b(ui|ux|css|scss|tailwind|shadcn|radix|design-system|banner|brand|slides?|snow-glass|animate|animation|choreograph|gesture|gestures|sonner|emil|prototype)\b|动效|配色|排版|组件样式/g,
+  },
+  {
+    category: '效率与云盘工具',
+    re: /\b(gdrive|gdocs|google drive|google docs|gsheets|gslides|gmail|calendar|automation|schedule|cron|n8n|notion|slack|discord|feishu|lark|jira|linear|tavily)\b|网盘|日程|定时|邮件/g,
+  },
+  {
+    category: '系统编排与协作',
+    re: /\b(swarm|workflow|workflows|plugin|plugins|mcp|agy|antigravity|conversation|conversations|migrate|filesystem|shell|terminal|docker|context7|memory|subagent|subagents|orchestrat\w*|hook|hooks|cua|github)\b|编排|协同|插件|工作流|蜂群/g,
+  },
+];
+
+function countMatches(re, text) {
+  if (!text) return 0;
+  re.lastIndex = 0;
+  let count = 0;
+  while (re.exec(text) !== null) {
+    count++;
+    if (count >= 4) break; // cap repetitive keyword stuffing
+  }
+  return count;
+}
+
 export function inferCategory(name, desc = '', pluginName = '') {
-  const text = `${name} ${pluginName} ${desc}`.toLowerCase();
-  if (/(figma|canva|mobbin)/.test(text)) return '设计工具 (Figma/Canva/Mobbin)';
-  if (/(ui|ux|css|tailwind|design|slide|banner|brand|glass|animate|choreograph|gesture|sonner|emil)/.test(text)) return '前端与 UI 设计';
-  if (/(browser|playwright|puppeteer|devtools|debug|reverse|craft|a11y|cookie|lcp|memory-leak|frida|rizin|gdb)/.test(text)) return '浏览器与逆向调试';
-  if (/(write|writing|shuoren|humaniz|slop|flavor|审稿|去 ai)/.test(text)) return '写作与表达优化';
-  if (/(firebase|firestore|base44|postgres|mysql|sqlite|supabase|redis|mongo|prisma|sql|database)/.test(text)) return 'Firebase 与后端云服务';
-  if (/(android|compose|xcode|swift|ios|flutter|expo)/.test(text)) return 'Android 与移动端';
-  if (/(gemini|genie|developer-knowledge|llm|openai|anthropic|embedding|rag)/.test(text)) return 'Gemini AI 开发';
-  if (/(gdrive|drive|automation|schedule|n8n|notion|slack|discord|feishu|lark|jira|linear|calendar|gmail|workflow|search|tavily|fetch|github)/.test(text)) return '效率与云盘工具';
-  if (/(swarm|workflow|plugin|mcp|agy|antigravity|conversation|migrate|filesystem|shell|terminal|docker|context7|memory)/.test(text)) return '系统编排与协作';
-  return '未分类';
+  const head = `${name || ''} ${pluginName || ''}`.toLowerCase();
+  const body = String(desc || '').toLowerCase();
+  if (!head.trim() && !body.trim()) return '未分类';
+
+  let bestCategory = '未分类';
+  let bestScore = 0;
+
+  for (const rule of CATEGORY_RULES) {
+    const headHits = countMatches(rule.re, head);
+    const bodyHits = countMatches(rule.re, body);
+    const score = headHits * 3 + bodyHits;
+    if (score > bestScore) {
+      bestScore = score;
+      bestCategory = rule.category;
+    }
+  }
+
+  return bestCategory;
 }
 
 export function buildAutoMcpNote({

@@ -22,9 +22,9 @@ Once you install dozens of Skills, Plugins, and MCP Servers in Google Antigravit
 * **Custom Notes + Built-in Default Descriptions**:
   * Shows helpful default descriptions automatically if you haven't written a custom note.
   * Add your own personal notes per Skill or MCP, or reset back to the default description anytime.
-* **Auto-Discovery for New MCPs & Skills**:
-  * Scans `~/.gemini/config/skills/`, `~/.gemini/config/plugins/*/`, `~/.gemini/antigravity/builtin/skills/`, `~/.gemini/config/mcp_config.json`, plugin `mcp_config.json`, and `~/.gemini/antigravity/mcp/` tool caches.
-  * Automatically infers categories and generates a summary from tool schemas & `SKILL.md` for newly added items (`🆕`).
+* **Auto-Discovery & Plugin Cohesion for New MCPs & Skills**:
+  * Scans `~/.gemini/config/skills/`, `~/.gemini/config/plugins/*/`, `~/.gemini/antigravity/builtin/skills/`, `~/.gemini/config/mcp_config.json`, plugin `mcp_config.json`, and `~/.gemini/antigravity/mcp/` tool caches using stat/mtime-driven incremental caching.
+  * Automatically infers categories using word-boundary weighted scoring (including **Code Review & Dev Workflow**) and aligns multi-skill plugins into one cohesive group (`🆕`).
   * Also exposes `batch_categorize` so Antigravity can auto-classify newly installed Skills/MCPs on your behalf.
 * **Enable / Disable Toggles**:
   * Toggle custom MCP Servers (`disabled` in `mcp_config.json` with live `RefreshMcpServers` when available).
@@ -40,6 +40,15 @@ Once you install dozens of Skills, Plugins, and MCP Servers in Google Antigravit
 ---
 
 ## Installation for Google Antigravity
+
+### Option A: Install as an Antigravity Plugin (Recommended)
+
+```bash
+agy plugin install https://github.com/Thexiaohao/antigravity-skill-mcp-manager
+agy plugin enable skill-mcp-manager
+```
+
+### Option B: Manual Clone & Register in `mcp_config.json`
 
 ### 1. Clone & Install Dependencies
 

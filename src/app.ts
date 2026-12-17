@@ -101,7 +101,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   extraSkillDirs: [],
 };
 
-const app = new App({ name: 'Antigravity Skill & MCP Manager', version: '2.2.0' }, {});
+const app = new App({ name: 'Antigravity Skill & MCP Manager', version: '2.3.0' }, {});
 
 let catalog: CatalogData = {
   skills: [],
@@ -112,6 +112,11 @@ let catalog: CatalogData = {
   newlyDetected: [],
   scannedAt: '',
 };
+
+let lastCatalogFingerprint = '';
+let searchBlobCache = new WeakMap<object, string>();
+let toastTimer: number | undefined;
+let searchDebounceTimer: number | undefined;
 
 let activeTab: 'skills' | 'mcps' = 'skills';
 let sourceFilter: 'all' | 'custom' | 'plugin' | 'builtin' = 'all';
@@ -173,7 +178,50 @@ function showToast(msg: string) {
   if (!toast) return;
   toast.textContent = msg;
   toast.classList.add('show');
-  setTimeout(() => toast.classList.remove('show'), 2200);
+  if (toastTimer !== undefined) clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    toast.classList.remove('show');
+    toastTimer = undefined;
+  }, 2200);
+}
+
+function setCatalog(next: CatalogData): boolean {
+  const fp = JSON.stringify({
+    skills: next.skills,
+    mcps: next.mcps,
+    categories: next.categories,
+    order: next.order,
+    settings: next.settings,
+    newlyDetected: next.newlyDetected,
+  });
+  const changed = fp !== lastCatalogFingerprint;
+  catalog = next;
+  if (changed) {
+    lastCatalogFingerprint = fp;
+    searchBlobCache = new WeakMap();
+  }
+  return changed;
+}
+
+function getSearchBlob(item: SkillItem | McpItem, isSkill: boolean): string {
+  const cached = searchBlobCache.get(item);
+  if (cached !== undefined) return cached;
+  const parts = [
+    item.name,
+    item.displayNote,
+    item.defaultNote,
+    item.category,
+    displayCategoryName(item.category, 'en'),
+    item.pluginName || '',
+  ];
+  if (!isSkill) {
+    const m = item as McpItem;
+    parts.push(m.serverUrl || `${m.command} ${(m.args || []).join(' ')}`);
+    if (m.sampleTools?.length) parts.push(m.sampleTools.join(' '));
+  }
+  const blob = parts.join('\n').toLowerCase();
+  searchBlobCache.set(item, blob);
+  return blob;
 }
 
 async function copyText(text: string, label: string) {
@@ -298,23 +346,6 @@ function renderAttachedBar() {
     </label>
     <button class="btn btn-xs btn-secondary" id="clear-attached-btn">${escapeHtml(tr.clearAttached)}</button>
   `;
-  bar.querySelectorAll<HTMLButtonElement>('[data-unattach]').forEach((btn) => {
-    btn.onclick = async () => {
-      const k = btn.dataset.unattach || '';
-      const i = attachedItems.findIndex((x) => x.key === k);
-      if (i !== -1) attachedItems.splice(i, 1);
-      await syncAttachedContext();
-      render();
-    };
-  });
-  document.getElementById('multi-attach-chk')?.addEventListener('change', (e) => {
-    multiAttach = Boolean((e.target as HTMLInputElement).checked);
-  });
-  document.getElementById('clear-attached-btn')?.addEventListener('click', async () => {
-    attachedItems.length = 0;
-    await syncAttachedContext();
-    render();
-  });
 }
 
 function getCurrentItems(): (SkillItem | McpItem)[] {
@@ -327,31 +358,14 @@ function getCurrentItems(): (SkillItem | McpItem)[] {
       if (sourceFilter !== 'all' && s.source !== sourceFilter) return false;
       if (categoryFilter !== 'all' && s.category !== categoryFilter) return false;
       if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.displayNote.toLowerCase().includes(q) ||
-        s.defaultNote.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q) ||
-        displayCategoryName(s.category, 'en').toLowerCase().includes(q) ||
-        (s.pluginName && s.pluginName.toLowerCase().includes(q))
-      );
+      return getSearchBlob(s, true).includes(q);
     });
   }
   return catalog.mcps.filter((m) => {
     if (sCfg.hideDisabled && m.disabled) return false;
     if (categoryFilter !== 'all' && m.category !== categoryFilter) return false;
     if (!q) return true;
-    const endpoint = m.serverUrl || `${m.command} ${(m.args || []).join(' ')}`;
-    return (
-      m.name.toLowerCase().includes(q) ||
-      m.displayNote.toLowerCase().includes(q) ||
-      m.defaultNote.toLowerCase().includes(q) ||
-      m.category.toLowerCase().includes(q) ||
-      displayCategoryName(m.category, 'en').toLowerCase().includes(q) ||
-      endpoint.toLowerCase().includes(q) ||
-      (m.sampleTools || []).some((tool) => tool.toLowerCase().includes(q)) ||
-      (m.pluginName && m.pluginName.toLowerCase().includes(q))
-    );
+    return getSearchBlob(m, false).includes(q);
   });
 }
 
@@ -418,7 +432,7 @@ function renderNewBanner() {
     try {
       const res = await app.callServerTool({ name: 'acknowledge_new', arguments: {} });
       if (res?.structuredContent) {
-        catalog = res.structuredContent as unknown as CatalogData;
+        setCatalog(res.structuredContent as unknown as CatalogData);
         render();
         showToast(t().ackedToast);
       }
@@ -456,12 +470,6 @@ function renderCategoryChips() {
   ].join('');
 
   row.innerHTML = chipsHtml;
-  row.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach((btn) => {
-    btn.onclick = () => {
-      categoryFilter = btn.dataset.cat || 'all';
-      render();
-    };
-  });
 }
 
 async function reorderCategories(orderedCats: string[]) {
@@ -471,7 +479,7 @@ async function reorderCategories(orderedCats: string[]) {
       arguments: { target: 'categories', orderedNames: orderedCats },
     });
     if (res?.structuredContent) {
-      catalog = res.structuredContent as unknown as CatalogData;
+      setCatalog(res.structuredContent as unknown as CatalogData);
       render();
       showToast(t().orderUpdated);
     }
@@ -505,7 +513,7 @@ async function reorderGroupItems(
       },
     });
     if (res?.structuredContent) {
-      catalog = res.structuredContent as unknown as CatalogData;
+      setCatalog(res.structuredContent as unknown as CatalogData);
       render();
       showToast(
         moveItemCategory
@@ -527,7 +535,7 @@ async function reorderPlugins(orderedPlugins: string[]) {
       arguments: { target: 'plugins', orderedNames: merged },
     });
     if (res?.structuredContent) {
-      catalog = res.structuredContent as unknown as CatalogData;
+      setCatalog(res.structuredContent as unknown as CatalogData);
       render();
       showToast(t().orderUpdated);
     }
@@ -623,6 +631,7 @@ function renderCategoryManager() {
     btn.onclick = () => {
       renamingCategory = btn.dataset.renameCat || null;
       renderCategoryManager();
+      document.getElementById('rename-cat-input')?.focus();
     };
   });
 
@@ -888,7 +897,7 @@ function renderSettingsPanel() {
         arguments: { action: 'import', payload },
       });
       if (res?.structuredContent) {
-        catalog = res.structuredContent as unknown as CatalogData;
+        setCatalog(res.structuredContent as unknown as CatalogData);
         showImportBox = false;
         render();
         showToast(catalog.lastActionMessage || t().saved);
@@ -912,7 +921,7 @@ function renderSettingsPanel() {
     try {
       const res = await app.callServerTool({ name: 'metadata_backup', arguments: { action: 'reset' } });
       if (res?.structuredContent) {
-        catalog = res.structuredContent as unknown as CatalogData;
+        setCatalog(res.structuredContent as unknown as CatalogData);
         showResetConfirm = false;
         initialSettingsApplied = false;
         collapsedGroups.clear();
@@ -935,7 +944,7 @@ async function saveSettings(partial: Partial<AppSettings>) {
       arguments: { settings: partial },
     });
     if (res?.structuredContent) {
-      catalog = res.structuredContent as unknown as CatalogData;
+      setCatalog(res.structuredContent as unknown as CatalogData);
       if (partial.defaultView) viewMode = partial.defaultView;
       render();
       showToast(t().settingsSaved);
@@ -957,7 +966,7 @@ async function callManageCategories(
       arguments: { action, name, newName, direction },
     });
     if (res?.structuredContent) {
-      catalog = res.structuredContent as unknown as CatalogData;
+      setCatalog(res.structuredContent as unknown as CatalogData);
       render();
       showToast(action === 'move' ? t().orderUpdated : t().catUpdated);
     }
@@ -978,7 +987,7 @@ async function saveItemMeta(
       arguments: { kind, name, category, customNote },
     });
     if (res?.structuredContent) {
-      catalog = res.structuredContent as unknown as CatalogData;
+      setCatalog(res.structuredContent as unknown as CatalogData);
       editingKey = null;
       render();
       showToast(t().saved);
@@ -996,7 +1005,7 @@ async function toggleItemEnabled(kind: 'skill' | 'mcp', name: string, nextEnable
     });
     if (res?.structuredContent) {
       const data = res.structuredContent as unknown as CatalogData;
-      catalog = data;
+      setCatalog(data);
       render();
       showToast(data.lastActionMessage || t().saved);
     }
@@ -1288,72 +1297,83 @@ function renderGroupedItems(items: (SkillItem | McpItem)[], forceExpandPlugins: 
   return parts.join('');
 }
 
-function bindCardEvents(container: HTMLElement) {
-  const tr = t();
+function setupListDelegation(container: HTMLElement) {
+  let currentDragOverEl: HTMLElement | null = null;
+  const setDragOver = (el: HTMLElement | null) => {
+    if (currentDragOverEl && currentDragOverEl !== el) {
+      currentDragOverEl.classList.remove('drag-over');
+    }
+    currentDragOverEl = el;
+    if (el) el.classList.add('drag-over');
+  };
 
-  container.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
-    btn.onclick = (e) => {
+  container.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+    const tr = t();
+
+    const copyBtn = target.closest<HTMLButtonElement>('[data-copy]');
+    if (copyBtn) {
       e.stopPropagation();
-      copyText(btn.dataset.copy || '', btn.dataset.copyLabel || tr.copiedPrompt);
-    };
-  });
+      copyText(copyBtn.dataset.copy || '', copyBtn.dataset.copyLabel || tr.copiedPrompt);
+      return;
+    }
 
-  container.querySelectorAll<HTMLButtonElement>('[data-attach-key]').forEach((btn) => {
-    btn.onclick = async (e) => {
+    const attachBtn = target.closest<HTMLButtonElement>('[data-attach-key]');
+    if (attachBtn) {
       e.stopPropagation();
       await toggleAttachItem(
-        btn.dataset.attachKey || '',
-        btn.dataset.attachLabel || '',
-        btn.dataset.attachText || ''
+        attachBtn.dataset.attachKey || '',
+        attachBtn.dataset.attachLabel || '',
+        attachBtn.dataset.attachText || ''
       );
-    };
-  });
+      return;
+    }
 
-  container.querySelectorAll<HTMLButtonElement>('[data-send]').forEach((btn) => {
-    btn.onclick = async (e) => {
+    const sendBtn = target.closest<HTMLButtonElement>('[data-send]');
+    if (sendBtn) {
       e.stopPropagation();
-      const text = btn.dataset.send || '';
+      const text = sendBtn.dataset.send || '';
       try {
-        await app.sendMessage({
-          role: 'user',
-          content: [{ type: 'text', text }],
-        });
+        await app.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
         showToast(tr.sentToChat);
       } catch {
         copyText(text, tr.sendFallback);
       }
-    };
-  });
+      return;
+    }
 
-  container.querySelectorAll<HTMLButtonElement>('[data-toggle-kind]').forEach((btn) => {
-    btn.onclick = async (e) => {
+    const toggleBtn = target.closest<HTMLButtonElement>('[data-toggle-kind]');
+    if (toggleBtn) {
       e.stopPropagation();
-      const kind = btn.dataset.toggleKind as 'skill' | 'mcp';
-      const name = btn.dataset.toggleName || '';
-      const next = btn.dataset.toggleNext === 'true';
+      const kind = toggleBtn.dataset.toggleKind as 'skill' | 'mcp';
+      const name = toggleBtn.dataset.toggleName || '';
+      const next = toggleBtn.dataset.toggleNext === 'true';
       await toggleItemEnabled(kind, name, next);
-    };
-  });
+      return;
+    }
 
-  container.querySelectorAll<HTMLButtonElement>('[data-toggle-edit]').forEach((btn) => {
-    btn.onclick = (e) => {
+    const editBtn = target.closest<HTMLButtonElement>('[data-toggle-edit]');
+    if (editBtn) {
       e.stopPropagation();
-      const key = btn.dataset.toggleEdit || '';
+      const key = editBtn.dataset.toggleEdit || '';
       editingKey = editingKey === key ? null : key;
-      render();
-    };
-  });
+      renderListOnly();
+      if (editingKey) {
+        container.querySelector<HTMLTextAreaElement>(`[data-edit-note="${CSS.escape(editingKey)}"]`)?.focus();
+      }
+      return;
+    }
 
-  container.querySelectorAll<HTMLButtonElement>('[data-cancel-edit]').forEach((btn) => {
-    btn.onclick = () => {
+    if (target.closest('[data-cancel-edit]')) {
       editingKey = null;
-      render();
-    };
-  });
+      renderListOnly();
+      return;
+    }
 
-  container.querySelectorAll<HTMLButtonElement>('[data-save-edit]').forEach((btn) => {
-    btn.onclick = async () => {
-      const key = btn.dataset.saveEdit || '';
+    const saveBtn = target.closest<HTMLButtonElement>('[data-save-edit]');
+    if (saveBtn) {
+      const key = saveBtn.dataset.saveEdit || '';
       const [kind, ...rest] = key.split(':');
       const name = rest.join(':');
       const catEl = container.querySelector<HTMLSelectElement>(`[data-edit-cat="${CSS.escape(key)}"]`);
@@ -1364,38 +1384,24 @@ function bindCardEvents(container: HTMLElement) {
         catEl?.value || '未分类',
         noteEl?.value || ''
       );
-    };
-  });
+      return;
+    }
 
-  container.querySelectorAll<HTMLButtonElement>('[data-reset-note]').forEach((btn) => {
-    btn.onclick = async () => {
-      const key = btn.dataset.resetNote || '';
+    const resetNoteBtn = target.closest<HTMLButtonElement>('[data-reset-note]');
+    if (resetNoteBtn) {
+      const key = resetNoteBtn.dataset.resetNote || '';
       const [kind, ...rest] = key.split(':');
       const name = rest.join(':');
       const catEl = container.querySelector<HTMLSelectElement>(`[data-edit-cat="${CSS.escape(key)}"]`);
       await saveItemMeta(kind as 'skill' | 'mcp', name, catEl?.value || '未分类', '');
-    };
-  });
+      return;
+    }
 
-  // Group collapse/expand
-  container.querySelectorAll<HTMLElement>('[data-group-toggle]').forEach((hdr) => {
-    hdr.onclick = () => {
-      const g = hdr.dataset.groupToggle || '';
-      if (getSettings().defaultGroupState === 'collapsed') {
-        if (expandedGroups.has(g)) expandedGroups.delete(g);
-        else expandedGroups.add(g);
-      } else {
-        if (collapsedGroups.has(g)) collapsedGroups.delete(g);
-        else collapsedGroups.add(g);
-      }
-      render();
-    };
-  });
+    if (target.closest('.edit-panel')) return;
 
-  // Plugin collapse/expand
-  container.querySelectorAll<HTMLElement>('[data-plugin-toggle]').forEach((hdr) => {
-    hdr.onclick = () => {
-      const pKey = hdr.dataset.pluginToggle || '';
+    const pluginHdr = target.closest<HTMLElement>('[data-plugin-toggle]');
+    if (pluginHdr) {
+      const pKey = pluginHdr.dataset.pluginToggle || '';
       if (getSettings().pluginFoldRule === 'always_expanded') {
         if (collapsedPlugins.has(pKey)) collapsedPlugins.delete(pKey);
         else collapsedPlugins.add(pKey);
@@ -1403,13 +1409,30 @@ function bindCardEvents(container: HTMLElement) {
         if (expandedPlugins.has(pKey)) expandedPlugins.delete(pKey);
         else expandedPlugins.add(pKey);
       }
-      render();
-    };
+      renderListOnly();
+      return;
+    }
+
+    const groupHdr = target.closest<HTMLElement>('[data-group-toggle]');
+    if (groupHdr) {
+      const g = groupHdr.dataset.groupToggle || '';
+      if (getSettings().defaultGroupState === 'collapsed') {
+        if (expandedGroups.has(g)) expandedGroups.delete(g);
+        else expandedGroups.add(g);
+      } else {
+        if (collapsedGroups.has(g)) collapsedGroups.delete(g);
+        else collapsedGroups.add(g);
+      }
+      renderListOnly();
+    }
   });
 
-  // Drag & Drop for Cards (same-group reorder OR cross-group move!)
-  container.querySelectorAll<HTMLElement>('[data-card-name]').forEach((card) => {
-    card.addEventListener('dragstart', (e) => {
+  container.addEventListener('dragstart', (e) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+
+    const card = target.closest<HTMLElement>('[data-card-name]');
+    if (card) {
       e.stopPropagation();
       const kind = card.dataset.cardKind as 'skill' | 'mcp';
       const name = card.dataset.cardName || '';
@@ -1417,128 +1440,128 @@ function bindCardEvents(container: HTMLElement) {
       dragPayload = { type: 'card', kind, name, category };
       card.classList.add('dragging');
       e.dataTransfer?.setData('text/plain', card.dataset.dragText || name);
-    });
-    card.addEventListener('dragend', () => {
-      card.classList.remove('dragging');
-      container.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
-      dragPayload = null;
-    });
-    card.addEventListener('dragover', (e) => {
-      if (dragPayload?.type !== 'card') return;
-      e.preventDefault();
-      e.stopPropagation();
-      card.classList.add('drag-over');
-    });
-    card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
-    card.addEventListener('drop', async (e) => {
-      if (dragPayload?.type !== 'card') return;
-      e.preventDefault();
-      e.stopPropagation();
-      card.classList.remove('drag-over');
-      const toName = card.dataset.cardName || '';
-      const toCat = card.dataset.cardCat || '未分类';
-      const fromName = dragPayload.name;
-      const fromKind = dragPayload.kind;
-      if (!fromName || fromName === toName) return;
+      return;
+    }
 
-      const siblings: string[] = JSON.parse(card.dataset.siblings || '[]');
-      if (dragPayload.category === toCat && siblings.includes(fromName)) {
-        const fromIdx = siblings.indexOf(fromName);
-        const toIdx = siblings.indexOf(toName);
-        if (fromIdx !== -1 && toIdx !== -1) {
-          siblings.splice(fromIdx, 1);
-          siblings.splice(toIdx, 0, fromName);
-          await reorderGroupItems(fromKind, siblings);
-        }
-      } else {
-        // Dropped onto a card in a different category -> move to that category & place before target
-        const nextSiblings = siblings.filter((n) => n !== fromName);
-        const toIdx = nextSiblings.indexOf(toName);
-        if (toIdx !== -1) nextSiblings.splice(toIdx, 0, fromName);
-        else nextSiblings.push(fromName);
-        await reorderGroupItems(fromKind, nextSiblings, {
-          kind: fromKind,
-          name: fromName,
-          category: toCat,
-        });
-      }
-    });
-  });
+    const pluginSub = target.closest<HTMLElement>('[data-plugin-drag]');
+    if (pluginSub) {
+      e.stopPropagation();
+      const name = pluginSub.dataset.pluginDrag || '';
+      dragPayload = { type: 'plugin', name };
+      pluginSub.classList.add('dragging');
+      e.dataTransfer?.setData('text/plain', pluginSub.dataset.dragText || name);
+      return;
+    }
 
-  // Drag & Drop for Group Sections (reorder categories OR drop a card onto a group to move it!)
-  container.querySelectorAll<HTMLElement>('[data-group-cat]').forEach((sec) => {
-    sec.addEventListener('dragstart', (e) => {
-      if ((e.target as HTMLElement).closest('[data-card-name], [data-plugin-drag]')) return;
-      const name = sec.dataset.groupCat || '';
+    const groupSec = target.closest<HTMLElement>('[data-group-cat]');
+    if (groupSec) {
+      const name = groupSec.dataset.groupCat || '';
       if (!name || name === '未分类') return;
       dragPayload = { type: 'category', name };
-      sec.classList.add('dragging');
+      groupSec.classList.add('dragging');
       e.dataTransfer?.setData('text/plain', name);
-    });
-    sec.addEventListener('dragend', () => {
-      sec.classList.remove('dragging');
-      container.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
-      dragPayload = null;
-    });
-    sec.addEventListener('dragover', (e) => {
-      if (!dragPayload) return;
-      if (dragPayload.type === 'category' || dragPayload.type === 'card') {
-        e.preventDefault();
-        sec.classList.add('drag-over');
-      }
-    });
-    sec.addEventListener('dragleave', () => sec.classList.remove('drag-over'));
-    sec.addEventListener('drop', async (e) => {
-      if (!dragPayload) return;
-      e.preventDefault();
-      sec.classList.remove('drag-over');
-      const targetCat = sec.dataset.groupCat || '';
-      if (!targetCat) return;
-
-      if (dragPayload.type === 'category') {
-        const fromCat = dragPayload.name;
-        if (!fromCat || fromCat === targetCat || targetCat === '未分类') return;
-        const list = [...catalog.categories];
-        const fromIdx = list.indexOf(fromCat);
-        const toIdx = list.indexOf(targetCat);
-        if (fromIdx === -1 || toIdx === -1) return;
-        list.splice(fromIdx, 1);
-        list.splice(toIdx, 0, fromCat);
-        await reorderCategories(list);
-      } else if (dragPayload.type === 'card') {
-        if (dragPayload.category === targetCat) return;
-        await saveItemMeta(dragPayload.kind, dragPayload.name, targetCat, undefined as any);
-      }
-    });
+    }
   });
 
-  // Drag & Drop for Plugin Subgroups
-  container.querySelectorAll<HTMLElement>('[data-plugin-drag]').forEach((sub) => {
-    sub.addEventListener('dragstart', (e) => {
-      if ((e.target as HTMLElement).closest('[data-card-name]')) return;
-      e.stopPropagation();
-      const name = sub.dataset.pluginDrag || '';
-      dragPayload = { type: 'plugin', name };
-      sub.classList.add('dragging');
-      e.dataTransfer?.setData('text/plain', sub.dataset.dragText || name);
-    });
-    sub.addEventListener('dragend', () => {
-      sub.classList.remove('dragging');
-      container.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
-      dragPayload = null;
-    });
-    sub.addEventListener('dragover', (e) => {
-      if (dragPayload?.type !== 'plugin') return;
+  container.addEventListener('dragend', () => {
+    container.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
+    setDragOver(null);
+    dragPayload = null;
+  });
+
+  container.addEventListener('dragover', (e) => {
+    if (!dragPayload) return;
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+
+    if (dragPayload.type === 'card') {
+      const card = target.closest<HTMLElement>('[data-card-name]');
+      if (card) {
+        e.preventDefault();
+        setDragOver(card);
+        return;
+      }
+      const groupSec = target.closest<HTMLElement>('[data-group-cat]');
+      if (groupSec) {
+        e.preventDefault();
+        setDragOver(groupSec);
+      }
+      return;
+    }
+
+    if (dragPayload.type === 'plugin') {
+      const pluginSub = target.closest<HTMLElement>('[data-plugin-drag]');
+      if (pluginSub) {
+        e.preventDefault();
+        setDragOver(pluginSub);
+      }
+      return;
+    }
+
+    if (dragPayload.type === 'category') {
+      const groupSec = target.closest<HTMLElement>('[data-group-cat]');
+      if (groupSec && groupSec.dataset.groupCat !== '未分类') {
+        e.preventDefault();
+        setDragOver(groupSec);
+      }
+    }
+  });
+
+  container.addEventListener('drop', async (e) => {
+    if (!dragPayload) return;
+    const target = e.target as HTMLElement | null;
+    setDragOver(null);
+    if (!target) return;
+
+    if (dragPayload.type === 'card') {
+      const card = target.closest<HTMLElement>('[data-card-name]');
+      if (card) {
+        e.preventDefault();
+        e.stopPropagation();
+        const toName = card.dataset.cardName || '';
+        const toCat = card.dataset.cardCat || '未分类';
+        const fromName = dragPayload.name;
+        const fromKind = dragPayload.kind;
+        if (!fromName || fromName === toName) return;
+
+        const siblings: string[] = JSON.parse(card.dataset.siblings || '[]');
+        if (dragPayload.category === toCat && siblings.includes(fromName)) {
+          const fromIdx = siblings.indexOf(fromName);
+          const toIdx = siblings.indexOf(toName);
+          if (fromIdx !== -1 && toIdx !== -1) {
+            siblings.splice(fromIdx, 1);
+            siblings.splice(toIdx, 0, fromName);
+            await reorderGroupItems(fromKind, siblings);
+          }
+        } else {
+          const nextSiblings = siblings.filter((n) => n !== fromName);
+          const toIdx = nextSiblings.indexOf(toName);
+          if (toIdx !== -1) nextSiblings.splice(toIdx, 0, fromName);
+          else nextSiblings.push(fromName);
+          await reorderGroupItems(fromKind, nextSiblings, {
+            kind: fromKind,
+            name: fromName,
+            category: toCat,
+          });
+        }
+        return;
+      }
+
+      const groupSec = target.closest<HTMLElement>('[data-group-cat]');
+      if (groupSec) {
+        e.preventDefault();
+        const targetCat = groupSec.dataset.groupCat || '';
+        if (!targetCat || dragPayload.category === targetCat) return;
+        await saveItemMeta(dragPayload.kind, dragPayload.name, targetCat, undefined as any);
+      }
+      return;
+    }
+
+    if (dragPayload.type === 'plugin') {
+      const sub = target.closest<HTMLElement>('[data-plugin-drag]');
+      if (!sub) return;
       e.preventDefault();
       e.stopPropagation();
-      sub.classList.add('drag-over');
-    });
-    sub.addEventListener('dragleave', () => sub.classList.remove('drag-over'));
-    sub.addEventListener('drop', async (e) => {
-      if (dragPayload?.type !== 'plugin') return;
-      e.preventDefault();
-      e.stopPropagation();
-      sub.classList.remove('drag-over');
       const fromName = dragPayload.name;
       const toName = sub.dataset.pluginDrag || '';
       if (!fromName || !toName || fromName === toName) return;
@@ -1549,56 +1572,33 @@ function bindCardEvents(container: HTMLElement) {
       list.splice(fromIdx, 1);
       list.splice(toIdx, 0, fromName);
       await reorderPlugins(list);
-    });
+      return;
+    }
+
+    if (dragPayload.type === 'category') {
+      const groupSec = target.closest<HTMLElement>('[data-group-cat]');
+      if (!groupSec) return;
+      e.preventDefault();
+      const fromCat = dragPayload.name;
+      const targetCat = groupSec.dataset.groupCat || '';
+      if (!fromCat || !targetCat || fromCat === targetCat || targetCat === '未分类') return;
+      const list = [...catalog.categories];
+      const fromIdx = list.indexOf(fromCat);
+      const toIdx = list.indexOf(targetCat);
+      if (fromIdx === -1 || toIdx === -1) return;
+      list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, fromCat);
+      await reorderCategories(list);
+    }
   });
 }
 
-function render() {
-  if (!initialSettingsApplied && catalog.settings) {
-    viewMode = catalog.settings.defaultView || 'grouped';
-    initialSettingsApplied = true;
-  }
-
-  applyAppearanceClasses();
-  renderStaticTexts();
-
+function renderListOnly() {
   const container = document.getElementById('list');
-  const stats = document.getElementById('stats');
-  const filterRow = document.getElementById('filter-row');
-  const viewBtn = document.getElementById('view-toggle-btn');
-  if (!container || !stats || !filterRow) return;
+  if (!container) return;
 
   const tr = t();
   const lang = getLang();
-
-  const pillNav = document.getElementById('main-pill-nav');
-  if (pillNav) {
-    pillNav.style.setProperty('--active-index', activeTab === 'skills' ? '0' : '1');
-  }
-  const tabSkills = document.getElementById('tab-skills');
-  const tabMcps = document.getElementById('tab-mcps');
-  tabSkills?.classList.toggle('is-active', activeTab === 'skills');
-  tabMcps?.classList.toggle('is-active', activeTab === 'mcps');
-  if (tabSkills) tabSkills.innerHTML = `<span class="pill-tab-label">Skills</span><span class="pill-tab-badge">${catalog.skills.length}</span>`;
-  if (tabMcps) tabMcps.innerHTML = `<span class="pill-tab-label">MCPs</span><span class="pill-tab-badge">${catalog.mcps.length}</span>`;
-  filterRow.style.display = activeTab === 'skills' ? 'flex' : 'none';
-  if (viewBtn) {
-    viewBtn.textContent = viewMode === 'grouped' ? tr.viewGrouped : tr.viewFlat;
-  }
-  const newCnt = (catalog.newlyDetected || []).length;
-  stats.textContent = tr.stats(
-    catalog.skills.length,
-    catalog.mcps.length,
-    catalog.categories.length,
-    newCnt
-  );
-
-  renderNewBanner();
-  renderAttachedBar();
-  renderCategoryChips();
-  renderCategoryManager();
-  renderSettingsPanel();
-
   const items = getCurrentItems();
   if (items.length === 0) {
     container.innerHTML = `<div class="empty">${escapeHtml(activeTab === 'skills' ? tr.emptySkill : tr.emptyMcp)}</div>`;
@@ -1651,18 +1651,67 @@ function render() {
     }
     container.innerHTML = htmlParts.join('');
   }
+}
 
-  bindCardEvents(container);
+function render() {
+  if (!initialSettingsApplied && catalog.settings) {
+    viewMode = catalog.settings.defaultView || 'grouped';
+    initialSettingsApplied = true;
+  }
+
+  applyAppearanceClasses();
+  renderStaticTexts();
+
+  const stats = document.getElementById('stats');
+  const filterRow = document.getElementById('filter-row');
+  const viewBtn = document.getElementById('view-toggle-btn');
+  if (!stats || !filterRow) return;
+
+  const tr = t();
+
+  const pillNav = document.getElementById('main-pill-nav');
+  if (pillNav) {
+    pillNav.style.setProperty('--active-index', activeTab === 'skills' ? '0' : '1');
+  }
+  const tabSkills = document.getElementById('tab-skills');
+  const tabMcps = document.getElementById('tab-mcps');
+  tabSkills?.classList.toggle('is-active', activeTab === 'skills');
+  tabMcps?.classList.toggle('is-active', activeTab === 'mcps');
+  if (tabSkills) tabSkills.innerHTML = `<span class="pill-tab-label">Skills</span><span class="pill-tab-badge">${catalog.skills.length}</span>`;
+  if (tabMcps) tabMcps.innerHTML = `<span class="pill-tab-label">MCPs</span><span class="pill-tab-badge">${catalog.mcps.length}</span>`;
+  filterRow.style.display = activeTab === 'skills' ? 'flex' : 'none';
+  if (viewBtn) {
+    viewBtn.textContent = viewMode === 'grouped' ? tr.viewGrouped : tr.viewFlat;
+  }
+  const newCnt = (catalog.newlyDetected || []).length;
+  stats.textContent = tr.stats(
+    catalog.skills.length,
+    catalog.mcps.length,
+    catalog.categories.length,
+    newCnt
+  );
+
+  renderNewBanner();
+  renderAttachedBar();
+  renderCategoryChips();
+  renderCategoryManager();
+  renderSettingsPanel();
+  renderListOnly();
 }
 
 async function doRefreshCatalog(showMsg = false) {
   const discBtn = document.getElementById('discover-btn');
   if (showMsg && discBtn) discBtn.classList.add('is-spinning');
   try {
-    const res = await app.callServerTool({ name: 'refresh_catalog', arguments: {} });
+    const res = await app.callServerTool({
+      name: 'refresh_catalog',
+      arguments: showMsg ? { force: true } : {},
+    });
     if (res?.structuredContent) {
-      catalog = res.structuredContent as unknown as CatalogData;
-      render();
+      const changed = setCatalog(res.structuredContent as unknown as CatalogData);
+      if (changed || showMsg) {
+        render();
+      }
       if (showMsg) {
         const n = (catalog.newlyDetected || []).length;
         showToast(t().discoverDone(n));
@@ -1676,6 +1725,43 @@ async function doRefreshCatalog(showMsg = false) {
 }
 
 function setupUI() {
+  const listEl = document.getElementById('list');
+  if (listEl) setupListDelegation(listEl);
+
+  document.getElementById('category-row')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-cat]');
+    if (!btn) return;
+    categoryFilter = btn.dataset.cat || 'all';
+    renderCategoryChips();
+    renderListOnly();
+  });
+
+  const attachedBar = document.getElementById('attached-bar');
+  attachedBar?.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+    const unattach = target.closest<HTMLButtonElement>('[data-unattach]');
+    if (unattach) {
+      const k = unattach.dataset.unattach || '';
+      const i = attachedItems.findIndex((x) => x.key === k);
+      if (i !== -1) attachedItems.splice(i, 1);
+      await syncAttachedContext();
+      render();
+      return;
+    }
+    if (target.closest('#clear-attached-btn')) {
+      attachedItems.length = 0;
+      await syncAttachedContext();
+      render();
+    }
+  });
+  attachedBar?.addEventListener('change', (e) => {
+    const target = e.target as HTMLInputElement | null;
+    if (target?.id === 'multi-attach-chk') {
+      multiAttach = Boolean(target.checked);
+    }
+  });
+
   document.getElementById('tab-skills')?.addEventListener('click', () => {
     activeTab = 'skills';
     categoryFilter = 'all';
@@ -1692,7 +1778,11 @@ function setupUI() {
 
   document.getElementById('search')?.addEventListener('input', (e) => {
     searchQuery = (e.target as HTMLInputElement).value;
-    render();
+    if (searchDebounceTimer !== undefined) clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = window.setTimeout(() => {
+      searchDebounceTimer = undefined;
+      renderListOnly();
+    }, 80);
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((btn) => {
@@ -1700,7 +1790,8 @@ function setupUI() {
       sourceFilter = (btn.dataset.filter as any) || 'all';
       document.querySelectorAll('[data-filter]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
-      render();
+      renderCategoryChips();
+      renderListOnly();
     });
   });
 
@@ -1734,7 +1825,7 @@ function setupUI() {
         if (m.source === 'plugin' && m.pluginName) collapsedPlugins.add(`mcps:${m.pluginName}`);
       }
     }
-    render();
+    renderListOnly();
   });
 
   document.getElementById('cat-mgr-btn')?.addEventListener('click', () => {
@@ -1772,7 +1863,7 @@ function setupUI() {
 
 app.ontoolresult = (result) => {
   if (result?.structuredContent) {
-    catalog = result.structuredContent as unknown as CatalogData;
+    setCatalog(result.structuredContent as unknown as CatalogData);
     render();
   }
 };

@@ -1,12 +1,13 @@
 {
   "name": "antigravity-skill-mcp-manager",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "An interactive MCP App dashboard for Google Antigravity to organize, categorize, reorder, toggle, and annotate installed Skills & MCP Servers (Bilingual EN / 中文).",
   "type": "module",
   "main": "server.mjs",
   "scripts": {
     "build": "node build.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "keywords": [
     "antigravity",

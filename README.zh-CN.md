@@ -22,9 +22,9 @@
 * **自定义备注 + 默认自带说明**：
   * 未填写自定义备注时，自动展示自带中文/英文功能说明，让你一眼知道每个工具能干嘛；
   * 随时填写个人使用备注，也可一键清空恢复默认说明。
-* **新增 MCP / Skill 自动识别**：
-  * 同时扫描全局配置 `~/.gemini/config/skills/`、`mcp_config.json`、插件目录 `plugins/*/`、内置技能及 `~/.gemini/antigravity/mcp/` 工具缓存。
-  * 发现新接入的 MCP 或 Skill 时自动打上 `🆕` 标记，并根据工具 Schema / `SKILL.md` 自动推断功能群组与说明。
+* **新增 MCP / Skill 自动识别与同插件聚合**：
+  * 采用基于文件 `mtime`/大小缓存的增量扫描，同时扫描 `~/.gemini/config/skills/`、`mcp_config.json`、插件目录 `plugins/*/`、内置技能及 `~/.gemini/antigravity/mcp/` 工具缓存。
+  * 通过词边界加权评分自动推断分类（新增 **代码审查与开发效率** 分组），并支持**同插件多技能自动聚合**，避免同一插件的 Skills 被拆散到多个分组。
   * 内置 `batch_categorize` 工具，可以直接交给 Antigravity 在对话中帮你批量自动分类。
 * **关闭与启用开关**：
   * 一键启停自定义 MCP Server（写入 `mcp_config.json` 的 `disabled` 并自动尝试热刷新）；
@@ -39,6 +39,15 @@
 ---
 
 ## 在 Google Antigravity 中安装使用
+
+### 方式一：作为 Antigravity 插件一键安装（推荐）
+
+```bash
+agy plugin install https://github.com/Thexiaohao/antigravity-skill-mcp-manager
+agy plugin enable skill-mcp-manager
+```
+
+### 方式二：手动克隆并注册到 `mcp_config.json`
 
 ### 1. 克隆仓库并构建
 

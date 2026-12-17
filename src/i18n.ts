@@ -4,6 +4,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
   '前端与 UI 设计': 'Frontend & UI Design',
   '设计工具 (Figma/Canva/Mobbin)': 'Design Platforms (Figma/Canva/Mobbin)',
   '浏览器与逆向调试': 'Browser & Reverse Engineering',
+  '代码审查与开发效率': 'Code Review & Dev Workflow',
   '写作与表达优化': 'Writing & Copy Polishing',
   'Firebase 与后端云服务': 'Firebase & Backend Cloud',
   'Android 与移动端': 'Android & Mobile Dev',

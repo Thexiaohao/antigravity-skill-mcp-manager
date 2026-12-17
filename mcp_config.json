@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "manager": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/server.mjs"
+      ],
+      "env": {
+        "SKILL_MCP_MANAGER_DATA": "${PLUGIN_DATA}"
+      }
+    }
+  }
+}
