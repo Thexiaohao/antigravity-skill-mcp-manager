@@ -107,23 +107,47 @@ export function createInitialMetadata() {
   };
 }
 
+function sanitizeStringList(list) {
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.filter((item) => typeof item === 'string' && item.length > 0))];
+}
+
+function normalizeEntries(rawMap) {
+  const out = {};
+  if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return out;
+  for (const [name, value] of Object.entries(rawMap)) {
+    if (!name || name === '__proto__' || name === 'constructor' || name === 'prototype') continue;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const hasCategory = typeof value.category === 'string';
+    out[name] = {
+      category: hasCategory ? value.category : '未分类',
+      customNote: typeof value.customNote === 'string' ? value.customNote : '',
+      acknowledged: hasCategory && value.acknowledged !== false,
+    };
+  }
+  return out;
+}
+
 export function normalizeMetadata(raw) {
   const settings = {
     ...DEFAULT_SETTINGS,
-    ...(raw?.settings && typeof raw.settings === 'object' ? raw.settings : {}),
+    ...(raw?.settings && typeof raw.settings === 'object' && !Array.isArray(raw.settings)
+      ? raw.settings
+      : {}),
   };
   if (!Array.isArray(settings.extraSkillDirs)) settings.extraSkillDirs = [];
 
   const order = {
-    skills: Array.isArray(raw?.order?.skills) ? raw.order.skills : [],
-    mcps: Array.isArray(raw?.order?.mcps) ? raw.order.mcps : [],
-    plugins: Array.isArray(raw?.order?.plugins) ? raw.order.plugins : [],
+    skills: sanitizeStringList(raw?.order?.skills),
+    mcps: sanitizeStringList(raw?.order?.mcps),
+    plugins: sanitizeStringList(raw?.order?.plugins),
   };
 
   let categories =
     Array.isArray(raw?.categories) && raw.categories.length > 0
-      ? [...raw.categories]
+      ? sanitizeStringList(raw.categories)
       : [...DEFAULT_CATEGORIES];
+  if (categories.length === 0) categories = [...DEFAULT_CATEGORIES];
 
   const prevVersion = Number(raw?.version || 0);
   let migrated = false;
@@ -143,8 +167,8 @@ export function normalizeMetadata(raw) {
     meta: {
       version: CURRENT_META_VERSION,
       categories,
-      skills: raw?.skills && typeof raw.skills === 'object' ? raw.skills : {},
-      mcps: raw?.mcps && typeof raw.mcps === 'object' ? raw.mcps : {},
+      skills: normalizeEntries(raw?.skills),
+      mcps: normalizeEntries(raw?.mcps),
       order,
       settings,
     },
@@ -155,8 +179,15 @@ export function normalizeMetadata(raw) {
 function atomicWriteFileSync(targetPath, content) {
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   const tmpPath = `${targetPath}.tmp.${process.pid}.${Date.now()}`;
-  fs.writeFileSync(tmpPath, content, 'utf8');
-  fs.renameSync(tmpPath, targetPath);
+  try {
+    fs.writeFileSync(tmpPath, content, 'utf8');
+    fs.renameSync(tmpPath, targetPath);
+  } catch (err) {
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
+    throw err;
+  }
 }
 
 /**
@@ -223,18 +254,26 @@ export function createCatalogEngine({
     if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
       return cached.parsed;
     }
+    let fd;
     try {
-      const fd = fs.openSync(filePath, 'r');
+      fd = fs.openSync(filePath, 'r');
       const len = Math.min(st.size, 8192);
       const buf = Buffer.allocUnsafe(len);
       const bytesRead = fs.readSync(fd, buf, 0, len, 0);
       fs.closeSync(fd);
+      fd = undefined;
       const parsed = parseFrontmatter(buf.toString('utf8', 0, bytesRead));
       frontmatterCache.set(filePath, { mtimeMs: st.mtimeMs, size: st.size, parsed });
       return parsed;
     } catch {
       frontmatterCache.delete(filePath);
       return {};
+    } finally {
+      if (fd !== undefined) {
+        try {
+          fs.closeSync(fd);
+        } catch {}
+      }
     }
   }
 
