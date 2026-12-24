@@ -50,7 +50,7 @@ agy plugin enable skill-mcp-manager
 
 ### Option B: Manual Clone & Register in `mcp_config.json`
 
-### 1. Clone & Install Dependencies
+#### 1. Clone & Install Dependencies
 
 ```bash
 git clone https://github.com/Thexiaohao/antigravity-skill-mcp-manager.git
@@ -59,7 +59,7 @@ npm install
 npm run build
 ```
 
-### 2. Register in Antigravity MCP Config
+#### 2. Register in Antigravity MCP Config
 
 Add the server to `~/.gemini/config/mcp_config.json` (replace `/path/to/...` with your actual path and `node` path):
 
@@ -78,7 +78,7 @@ Add the server to `~/.gemini/config/mcp_config.json` (replace `/path/to/...` wit
 
 > On Windows, you can use the full path to `node.exe`, e.g. `C:\\Program Files\\nodejs\\node.exe`.
 
-### 3. Open in Antigravity
+#### 3. Open in Antigravity
 
 * Click the **+** menu in Antigravity's side pane or open **Skill & MCP 管理** from the left sidebar;
 * Or ask Antigravity in chat: *"Open Skill & MCP Manager"* (`open_manager`).
@@ -99,6 +99,18 @@ Add the server to `~/.gemini/config/mcp_config.json` (replace `/path/to/...` wit
 | `update_settings` | App-only | Saves UI & scan preferences |
 | `metadata_backup` | App-only | Exports, imports, or resets `metadata.json` |
 | `acknowledge_new` | App-only | Clears `🆕` badges on newly discovered items |
+
+## Development & Testing
+
+Requires Node.js 18+ (uses the built-in `node:test` runner).
+
+```bash
+npm test
+node --check server.mjs catalog-core.mjs default-catalog.mjs build.mjs
+npm run build
+```
+
+`npm test` runs the catalog engine tests without network access. `npm run build` requires the dev dependency `esbuild` (installed via `npm install`) and regenerates `dist/app.html` from `src/app.ts`.
 
 ## License
 

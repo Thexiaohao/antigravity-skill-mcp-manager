@@ -49,7 +49,7 @@ agy plugin enable skill-mcp-manager
 
 ### 方式二：手动克隆并注册到 `mcp_config.json`
 
-### 1. 克隆仓库并构建
+#### 1. 克隆仓库并构建
 
 ```bash
 git clone https://github.com/Thexiaohao/antigravity-skill-mcp-manager.git
@@ -58,7 +58,7 @@ npm install
 npm run build
 ```
 
-### 2. 添加到 Antigravity 的 MCP 配置
+#### 2. 添加到 Antigravity 的 MCP 配置
 
 编辑 `~/.gemini/config/mcp_config.json`（将路径替换为你实际的仓库路径）：
 
@@ -77,10 +77,22 @@ npm run build
 
 > Windows 下建议填写 `node.exe` 的完整路径，例如 `C:\\Program Files\\nodejs\\node.exe`。
 
-### 3. 打开面板
+#### 3. 打开面板
 
 * 点击 Antigravity 右侧边栏 `+` 号或左侧全局栏中的 **Skill & MCP 管理**；
 * 或在对话中直接让 Antigravity 调用 `open_manager` 打开管理看板。
+
+## 开发与测试
+
+需要 Node.js 18+（测试使用内置 `node:test`，无需联网）。
+
+```bash
+npm test
+node --check server.mjs catalog-core.mjs default-catalog.mjs build.mjs
+npm run build
+```
+
+`npm test` 运行目录引擎测试；`npm run build` 需要先执行 `npm install` 安装 `esbuild`，然后由 `src/app.ts` 重新生成 `dist/app.html`。
 
 ## 开源协议
 

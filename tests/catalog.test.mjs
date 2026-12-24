@@ -178,3 +178,74 @@ test('createCatalogEngine reclassifies unacknowledged 未分类 entries without 
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
+
+test('normalizeMetadata sanitizes malformed categories, order, settings, and entries', () => {
+  const raw = {
+    version: 4,
+    categories: ['前端与 UI 设计', null, '前端与 UI 设计', '', 123, '系统编排与协作'],
+    skills: {
+      ok: { category: '系统编排与协作', customNote: 'note', acknowledged: true },
+      broken: null,
+      noCat: { customNote: 42, acknowledged: true },
+      primitive: 'oops',
+    },
+    mcps: [],
+    order: { skills: ['ok', null, 'ok', 5], mcps: 'bad', plugins: [] },
+    settings: ['not', 'object'],
+  };
+  const { meta } = normalizeMetadata(raw);
+  assert.deepEqual(meta.categories, ['前端与 UI 设计', '系统编排与协作']);
+  assert.deepEqual(meta.skills, {
+    ok: { category: '系统编排与协作', customNote: 'note', acknowledged: true },
+    noCat: { category: '未分类', customNote: '', acknowledged: false },
+  });
+  assert.deepEqual(meta.mcps, {});
+  assert.deepEqual(meta.order, { skills: ['ok'], mcps: [], plugins: [] });
+  assert.equal(meta.settings.language, 'zh');
+});
+
+test('createCatalogEngine recovers malformed metadata entries without crashing', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'smm-malformed-'));
+  try {
+    const homeDir = path.join(tmpRoot, 'home');
+    const skillDir = path.join(homeDir, '.gemini', 'config', 'skills', 'ponytail-review');
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(skillDir, 'SKILL.md'),
+      '---\nname: ponytail-review\ndescription: Review code quality.\n---\n',
+      'utf8'
+    );
+
+    const metaPath = path.join(tmpRoot, 'metadata.json');
+    fs.writeFileSync(
+      metaPath,
+      JSON.stringify({
+        version: 4,
+        categories: ['前端与 UI 设计', null],
+        skills: {
+          'ponytail-review': { category: null, customNote: 123, acknowledged: true },
+          broken: null,
+        },
+        mcps: { broken: 'nope' },
+        order: { skills: [null, 'ponytail-review'] },
+      }),
+      'utf8'
+    );
+
+    const engine = createCatalogEngine({
+      homeDir,
+      metaPath,
+      mcpConfigPath: path.join(homeDir, '.gemini', 'config', 'mcp_config.json'),
+      mcpCacheDir: path.join(homeDir, '.gemini', 'antigravity', 'mcp'),
+    });
+
+    const data = engine.scanCatalog();
+    const review = data.skills.find((s) => s.name === 'ponytail-review');
+    assert.ok(review);
+    assert.equal(review.category, '代码审查与开发效率');
+    assert.equal(data.categories.includes(null), false);
+    assert.equal(data.mcps.some((m) => m.name === 'broken'), false);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});

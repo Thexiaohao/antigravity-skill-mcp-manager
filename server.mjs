@@ -189,22 +189,43 @@ server.registerTool(
         };
       }
       if (fs.existsSync(MCP_CONFIG_PATH)) {
-        const cfg = JSON.parse(fs.readFileSync(MCP_CONFIG_PATH, 'utf8'));
-        if (cfg.mcpServers && cfg.mcpServers[name]) {
+        let cfg = null;
+        try {
+          cfg = JSON.parse(fs.readFileSync(MCP_CONFIG_PATH, 'utf8'));
+        } catch {
+          noteMsg = isEn ? 'Failed to parse mcp_config.json' : '解析 mcp_config.json 失败';
+        }
+        if (
+          cfg?.mcpServers &&
+          typeof cfg.mcpServers === 'object' &&
+          !Array.isArray(cfg.mcpServers) &&
+          Object.hasOwn(cfg.mcpServers, name) &&
+          cfg.mcpServers[name] &&
+          typeof cfg.mcpServers[name] === 'object'
+        ) {
           if (enabled) delete cfg.mcpServers[name].disabled;
           else cfg.mcpServers[name].disabled = true;
           const tmp = `${MCP_CONFIG_PATH}.tmp.${process.pid}`;
-          fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2), 'utf8');
-          fs.renameSync(tmp, MCP_CONFIG_PATH);
-          const live = await tryRefreshMcpServer(name);
-          if (isEn) {
-            noteMsg = live.refreshed
-              ? `${enabled ? 'Enabled' : 'Disabled'} ${name} (live reloaded)`
-              : `${enabled ? 'Enabled' : 'Disabled'} ${name} (saved to mcp_config.json)`;
-          } else {
-            noteMsg = live.refreshed
-              ? `已${enabled ? '启用' : '关闭'} ${name} 并热刷新生效`
-              : `已${enabled ? '启用' : '关闭'} ${name}（已写入 mcp_config.json）`;
+          try {
+            fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2), 'utf8');
+            fs.renameSync(tmp, MCP_CONFIG_PATH);
+          } catch {
+            try {
+              fs.unlinkSync(tmp);
+            } catch {}
+            noteMsg = isEn ? 'Failed to write mcp_config.json' : '写入 mcp_config.json 失败';
+          }
+          if (!noteMsg) {
+            const live = await tryRefreshMcpServer(name);
+            if (isEn) {
+              noteMsg = live.refreshed
+                ? `${enabled ? 'Enabled' : 'Disabled'} ${name} (live reloaded)`
+                : `${enabled ? 'Enabled' : 'Disabled'} ${name} (saved to mcp_config.json)`;
+            } else {
+              noteMsg = live.refreshed
+                ? `已${enabled ? '启用' : '关闭'} ${name} 并热刷新生效`
+                : `已${enabled ? '启用' : '关闭'} ${name}（已写入 mcp_config.json）`;
+            }
           }
         }
       }
@@ -459,6 +480,9 @@ server.registerTool(
     if (action === 'import' && payload) {
       try {
         const parsed = JSON.parse(payload);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Invalid backup payload');
+        }
         const { meta: normalized } = normalizeMetadata(parsed);
         engine.saveMetadata(normalized);
         engine.invalidateScanCache();
